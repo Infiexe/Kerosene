@@ -2995,6 +2995,10 @@ std::vector<char> loadAll(const std::vector<metaped::PieceKey>& keys, double lim
     }
     const double t0 = util::now();
     double nextAsk = 0;
+    // Also the ones that are in: a piece that has just come off stays in for a moment with no request holding it, and was gone
+    // again before it went on (in game, 2026-12-26: Put Clothes Back left 2 to 5 of 9 off, in about one try of four).
+    for (size_t i = 0; i < keys.size(); ++i)
+        if (!refused[i] && metaped::pieceLoaded(keys[i]) == 1) metaped::requestPiece(keys[i], nullptr);
     for (;;) {
         bool all = true;
         for (size_t i = 0; i < keys.size(); ++i) {
@@ -3068,7 +3072,10 @@ std::vector<char> loadBest(const std::vector<metaped::PieceKey>& keys, const std
             waiting = waiting || (!ok[i] && mode[i] == 2);
         }
         if (any && firstIn < 0) firstIn = util::now();
-        if (best < keys.size() && ok[best]) break;
+        if (best < keys.size() && ok[best]) {
+            if (first) metaped::requestPiece(keys[best], nullptr);  // in already: held till it goes on, as in loadAll
+            break;
+        }
         if (!first && !waiting) break;
         if (any && util::now() - firstIn >= kLoadGrace) break;
         if (util::now() - t0 >= limit) { *timedOut = true; break; }
